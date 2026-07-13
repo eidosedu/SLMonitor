@@ -1,0 +1,662 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" id="meta-theme-color" content="#3F51B5">
+    <title>SLMonitor</title>
+    <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
+    <style>
+        :root { 
+            --primary: #3F51B5; --primary-dark: #283593; --primary-light: #C5CAE9;
+            --accent: #E91E63; --accent-dark: #C2185B;
+            --bg: #F0F2F5; --text: #333; --danger: #f44336; --success: #25D366;
+            --card-bg: #ffffff; --school: #FF9800;
+        }
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        body { font-family: 'Roboto', sans-serif; margin: 0; background-color: var(--bg); color: var(--text); overflow: hidden; display: flex; flex-direction: column; height: 100vh; }
+
+        header { background: var(--primary); color: white; padding: 16px 20px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 4px 12px rgba(0,0,0,0.2); z-index: 20; flex-shrink: 0; }
+        .header-left { display: flex; align-items: center; gap: 10px; }
+        .header-left h1 { margin: 0; font-size: 1.3rem; font-weight: 900; letter-spacing: 0.5px; display: flex; align-items: center; gap: 5px; }
+        .header-icons { display: flex; gap: 8px; align-items: center; }
+        .icon-btn { cursor: pointer; font-size: 1.6rem; padding: 6px; border-radius: 50%; transition: background 0.2s; display: flex; align-items: center; justify-content: center; color: white;}
+        .icon-btn:active { background: rgba(255,255,255,0.2); }
+
+        .screen { flex: 1; overflow-y: auto; display: none; flex-direction: column; position: relative; padding: 15px; }
+        .screen.active { display: flex; animation: fadeIn 0.3s; }
+
+        /* MODO INICIAL: BOTÃO GIGANTE ANIMADO */
+        @keyframes pulse-aura {
+            0% { box-shadow: 0 0 0 0 rgba(63, 81, 181, 0.6); }
+            70% { box-shadow: 0 0 0 30px rgba(63, 81, 181, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(63, 81, 181, 0); }
+        }
+        .start-route-container { display: flex; flex-direction: column; align-items: center; justify-content: center; flex: 1; gap: 30px; }
+        .btn-massive { width: 220px; height: 220px; border-radius: 50%; background: linear-gradient(135deg, var(--primary), #5C6BC0); color: white; border: none; font-size: 1.3rem; font-weight: 900; animation: pulse-aura 2s infinite; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; transition: transform 0.2s; }
+        .btn-massive:active { transform: scale(0.95); animation: none; box-shadow: 0 5px 15px rgba(63, 81, 181, 0.5); }
+        .btn-massive .material-icons { font-size: 5rem; }
+
+        /* CARDS DA LISTA */
+        .students-container { display: flex; flex-direction: column; gap: 12px; padding-bottom: 100px; }
+        
+        .student-row { 
+            background: var(--card-bg); border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+            display: flex; justify-content: space-between; align-items: center; 
+            padding: 16px; transition: transform 0.1s, border 0.1s, background 0.1s; border-left: 6px solid #e0e0e0; cursor: pointer;
+        }
+        .student-row:active { transform: scale(0.98); }
+
+        .stu-info { display: flex; flex-direction: column; gap: 4px; }
+        .student-name { font-weight: 900; font-size: 1.1rem; color: #333; }
+        .student-turma { font-size: 0.8rem; color: #666; display: flex; align-items: center; gap: 4px; }
+        .status-badge { font-size: 0.75rem; font-weight: bold; padding: 6px 12px; border-radius: 20px; letter-spacing: 0.5px; }
+
+        /* ESTADOS DOS ALUNOS */
+        .student-row.is-disabled { opacity: 0.5; filter: grayscale(1); pointer-events: none; }
+        
+        .student-row.is-boarded { border-left-color: var(--success); background: #f1f8e9; }
+        .student-row.is-boarded .status-badge { background: var(--success); color: white; }
+        .student-row.is-boarded .status-badge::after { content: "EMBARCADO"; }
+
+        .student-row.is-school { border-left-color: var(--school); }
+        .student-row.is-school .status-badge { background: #ffe0b2; color: #e65100; }
+        .student-row.is-school .status-badge::after { content: "NA ESCOLA"; }
+
+        /* FAB DE RETORNO VIBRANTE */
+        .fab-retorno { position: fixed; bottom: 30px; left: 50%; transform: translateX(-50%); width: 85%; max-width: 350px; background: linear-gradient(135deg, var(--accent), var(--accent-dark)); color: white; padding: 18px 20px; border-radius: 40px; display: flex; align-items: center; justify-content: center; box-shadow: 0 8px 25px rgba(233, 30, 99, 0.4); border: none; z-index: 30; transition: transform 0.2s; cursor: pointer; font-weight: 900; gap: 10px; font-size: 1.1rem; letter-spacing: 0.5px;}
+        .fab-retorno:active { transform: translateX(-50%) scale(0.95); }
+        .fab-retorno .material-icons { font-size: 1.8rem; }
+
+        /* BOTTOM BAR */
+        .bottom-bar { position: fixed; bottom: 0; left: 0; width: 100%; background: white; padding: 15px; box-shadow: 0 -4px 20px rgba(0,0,0,0.15); display: flex; gap: 10px; z-index: 40; border-top-left-radius: 25px; border-top-right-radius: 25px; }
+        .btn-action { flex: 1; border: none; padding: 16px; border-radius: 12px; font-size: 1rem; font-weight: 900; display: flex; justify-content: center; align-items: center; gap: 8px; transition: 0.2s; cursor: pointer; color: white; letter-spacing: 0.5px;}
+        .btn-action:active { transform: scale(0.97); opacity: 0.9; }
+        .btn-primary { background: var(--primary); box-shadow: 0 4px 10px rgba(63, 81, 181, 0.3); }
+        .btn-success { background: var(--success); box-shadow: 0 4px 10px rgba(76, 175, 80, 0.3);}
+        .btn-danger { background: white; color: var(--danger); border: 2px solid var(--danger); box-shadow: none;}
+        .btn-dark { background: #455A64; }
+
+        /* MODAIS E FORMS */
+        .settings-card { background: white; border-radius: 12px; padding: 20px; box-shadow: 0 2px 8px rgba(0,0,0,0.05); margin-bottom: 20px; }
+        .settings-title { font-size: 1.1rem; color: var(--primary-dark); font-weight: bold; margin-top: 0; margin-bottom: 15px; border-bottom: 1px solid #eee; padding-bottom: 10px; display: flex; align-items: center; gap: 8px;}
+        .input-group { margin-bottom: 15px; text-align: left; }
+        .input-group label { display: block; font-size: 0.85rem; font-weight: bold; color: #666; margin-bottom: 5px; }
+        .input-group input, .input-group textarea, .input-group select { width: 100%; padding: 14px; border: 2px solid #e0e0e0; border-radius: 10px; font-size: 1rem; outline: none; background: #fafafa; transition: 0.2s; font-family: inherit; }
+        .input-group input:focus, .input-group select:focus, .input-group textarea:focus { border-color: var(--primary); background: white; }
+
+        .switch { position: relative; display: inline-block; width: 50px; height: 28px; }
+        .switch input { opacity: 0; width: 0; height: 0; }
+        .slider { position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: #ccc; transition: .4s; border-radius: 34px; }
+        .slider:before { position: absolute; content: ""; height: 20px; width: 20px; left: 4px; bottom: 4px; background-color: white; transition: .4s; border-radius: 50%; box-shadow: 0 2px 4px rgba(0,0,0,0.2); }
+        input:checked + .slider { background-color: var(--success); }
+        input:checked + .slider:before { transform: translateX(22px); }
+
+        .modal-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.7); display: none; align-items: center; justify-content: center; z-index: 100; backdrop-filter: blur(3px); cursor: pointer; }
+        .modal-content { background: white; padding: 24px; border-radius: 20px; width: 90%; max-width: 400px; max-height: 90vh; overflow-y: auto; box-shadow: 0 15px 35px rgba(0,0,0,0.3); animation: slideUp 0.3s ease; cursor: default; }
+        .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+        .modal-header h2 { margin: 0; font-size: 1.3rem; color: var(--text); display: flex; align-items: center; gap: 8px;}
+        
+        #custom-dialog .modal-content { max-width: 320px; text-align: center; padding: 30px 20px; }
+        .dialog-buttons { display: flex; gap: 10px; justify-content: center; width: 100%; margin-top:20px; }
+        
+        #toast { visibility: hidden; min-width: 250px; background-color: #323232; color: #fff; text-align: center; border-radius: 30px; padding: 14px 20px; position: fixed; z-index: 200; left: 50%; bottom: 100px; transform: translateX(-50%); font-size: 0.95rem; font-weight: bold; opacity: 0; transition: opacity 0.3s; box-shadow: 0 4px 12px rgba(0,0,0,0.2); }
+        #toast.show { visibility: visible; opacity: 1; }
+
+        @keyframes slideUp { from { transform: translateY(30px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+    </style>
+</head>
+<body>
+
+<header id="main-header">
+    <div class="header-left">
+        <span class="icon-btn material-icons" id="btn-back" style="display:none;" onclick="handleBackNavigation()">arrow_back</span>
+        <h1 id="header-title">SLMonitor</h1>
+    </div>
+    <div class="header-icons" id="home-icons">
+        <span class="icon-btn material-icons" onclick="abrirModalImport()" title="Sincronizar Rota">sync</span>
+        <span class="icon-btn material-icons" onclick="abrirModalAddAluno()" title="Adicionar Aluno Extra">person_add</span>
+        <span class="icon-btn material-icons" onclick="resetarDiaTotal()" title="Encerrar Dia">power_settings_new</span>
+        <span class="icon-btn material-icons" onclick="navTo('settings')" title="Configurações">settings</span>
+    </div>
+</header>
+
+<!-- TELA PRINCIPAL (EMBARQUE) -->
+<div id="screen-home" class="screen active">
+    
+    <div id="info-rota" style="margin-bottom: 15px; background: white; padding: 12px 15px; border-radius: 12px; display:flex; justify-content:space-between; align-items:center; box-shadow: 0 2px 8px rgba(0,0,0,0.06);">
+        <div>
+            <strong style="display:block; color:var(--primary-dark); font-size:1.1rem;" id="lbl-transporte">Aguardando...</strong>
+            <small style="color:#666; font-weight:bold;" id="lbl-monitor">Monitor: -</small>
+        </div>
+        <div style="text-align:right;">
+            <strong style="font-size:1.4rem; color:var(--accent);" id="lbl-count">0/0</strong>
+            <small style="display:block; color:#888; font-size:0.75rem; font-weight:bold;">Embarcados</small>
+        </div>
+    </div>
+
+    <!-- MODO 0: BOTÃO INICIAR -->
+    <div id="start-route-view" class="start-route-container">
+        <button class="btn-massive" onclick="iniciarRotaIda()">
+            <span class="material-icons">directions_bus</span>
+            INICIAR ROTA
+        </button>
+        <p style="color: #666; font-weight: bold; text-align: center;">Clique para iniciar o trajeto<br>em direção à escola.</p>
+    </div>
+
+    <!-- MODO 1 E 2: LISTA DE ALUNOS -->
+    <div id="students-list" class="students-container" style="display: none;"></div>
+    
+    <!-- FAB: ROTA DE RETORNO -->
+    <button id="fab-retorno" class="fab-retorno" onclick="iniciarRotaRetorno()" style="display: none;">
+        <span class="material-icons">replay</span> INICIAR RETORNO
+    </button>
+    
+    <!-- BOTTOM BAR: FINALIZAR/NOTIFICAR -->
+    <div id="bottom-bar-action" class="bottom-bar" style="display: none;">
+        <button class="btn-action btn-success" onclick="notificarGrupo()"><span class="material-icons">groups</span> GRUPO</button>
+        <button class="btn-action btn-primary" onclick="processarNotificacao()"><span class="material-icons">support_agent</span> GESTÃO</button>
+    </div>
+</div>
+
+<div id="screen-settings" class="screen">
+    <div style="padding-bottom: 20px;">
+
+        <div class="settings-card" style="border: 2px solid var(--primary-light);">
+            <h3 class="settings-title"><span class="material-icons">cloud_sync</span> Integração Nuvem</h3>
+            <p style="font-size:0.8rem; color:#666; margin-top:0;">Configure para puxar a rota automaticamente do servidor.</p>
+            <div class="input-group">
+                <label>URL da API (Apps Script)</label>
+                <input type="url" id="config-api-url" placeholder="https://script.google.com/macros/s/...">
+            </div>
+            <div class="input-group">
+                <label>Seu Veículo (Identificador Exato)</label>
+                <input type="text" id="config-trans-sync" placeholder="Ex: VAN 1">
+            </div>
+            <button class="btn-action btn-primary" onclick="salvarConfigNuvem()"><span class="material-icons">save</span> SALVAR INTEGRAÇÃO</button>
+        </div>
+        
+        <div class="settings-card">
+            <h3 class="settings-title"><span class="material-icons">fact_check</span> Frequência (Fallback)</h3>
+            <p style="font-size:0.8rem; color:#666; margin-top:0;">Corrija manualmente os alunos presentes ou ausentes.</p>
+            <button class="btn-action btn-primary" onclick="abrirModalFrequenciaFallback()"><span class="material-icons">edit</span> EDITAR FREQUÊNCIA</button>
+        </div>
+
+        <div class="settings-card">
+            <h3 class="settings-title"><span class="material-icons">manage_accounts</span> Gerenciar Lista</h3>
+            <p style="font-size:0.8rem; color:#666; margin-top:0;">Remova definitivamente alunos específicos da lista da rota atual.</p>
+            <button class="btn-action" style="background: var(--school); color: white;" onclick="abrirModalGerenciarAlunos()"><span class="material-icons">person_remove</span> REMOVER ALUNOS</button>
+        </div>
+
+        <div class="settings-card">
+            <h3 class="settings-title"><span class="material-icons">support_agent</span> Gestor do Plantão</h3>
+            <p style="font-size:0.8rem; color:#666; margin-top:0;">Selecione quem receberá o alerta de embarque direto ao clicar em "GESTÃO".</p>
+            <div class="input-group">
+                <select id="select-gestor">
+                    <option value="">(Nenhum contato sincronizado)</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="settings-card">
+            <h3 class="settings-title"><span class="material-icons">delete_sweep</span> Limpeza Total</h3>
+            <p style="font-size:0.8rem; color:#666; margin-top:0;">Apaga todos os alunos e dados da rota atual do dispositivo.</p>
+            <button class="btn-action btn-danger" style="margin-top: 10px;" onclick="confirmarResetGeral()">APAGAR LISTA E ROTA</button>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL: LARGADA DA ROTA -->
+<div id="modal-start-route" class="modal-overlay" onclick="if(event.target === this) fecharModais()">
+    <div class="modal-content">
+        <div class="modal-header"><h2><span class="material-icons" style="color:var(--accent);">directions_bus</span> Faltas na Ida</h2><span class="icon-btn material-icons" onclick="fecharModais()">close</span></div>
+        <p style="font-size:0.85rem; color:#666; margin-top:-10px; margin-bottom:15px;">Antes de sair, desmarque apenas quem <strong>FALTOU</strong> (não vai embarcar agora).</p>
+        <div id="start-route-list" style="max-height: 45vh; overflow-y: auto; padding-right: 5px;"></div>
+        <button class="btn-action btn-primary" style="margin-top: 20px; width:100%;" onclick="confirmarInicioRota()">TUDO PRONTO! PARTIR</button>
+    </div>
+</div>
+
+<!-- MODAL: EDIÇÃO DE FREQUÊNCIA MID-ROUTE -->
+<div id="modal-frequencia" class="modal-overlay" onclick="if(event.target === this) fecharModais()">
+    <div class="modal-content">
+        <div class="modal-header"><h2><span class="material-icons" style="color:var(--success);">fact_check</span> Editar Frequência</h2><span class="icon-btn material-icons" onclick="fecharModais()">close</span></div>
+        <p style="font-size:0.85rem; color:#666; margin-top:-10px; margin-bottom:15px;">Corrija quem faltou ou compareceu.</p>
+        <div id="frequencia-list" style="max-height: 50vh; overflow-y: auto; padding-right: 5px;"></div>
+        <button class="btn-action btn-success" style="margin-top: 20px; width:100%;" onclick="salvarFrequenciaGenerica()">SALVAR CORREÇÃO</button>
+    </div>
+</div>
+
+<!-- MODAL: GERENCIAR ALUNOS -->
+<div id="modal-gerenciar-alunos" class="modal-overlay" onclick="if(event.target === this) fecharModais()">
+    <div class="modal-content">
+        <div class="modal-header"><h2><span class="material-icons" style="color:var(--school);">manage_accounts</span> Remover Aluno</h2><span class="icon-btn material-icons" onclick="fecharModais()">close</span></div>
+        <p style="font-size:0.85rem; color:#666; margin-top:-10px; margin-bottom:15px;">Atenção: A exclusão é imediata.</p>
+        <div id="gerenciar-alunos-list" style="max-height: 50vh; overflow-y: auto; padding-right: 5px;"></div>
+        <button class="btn-action btn-primary" style="margin-top: 20px; width:100%;" onclick="fecharModais()">FECHAR</button>
+    </div>
+</div>
+
+<!-- MODAL: IMPORTAR ROTA HÍBRIDO -->
+<div id="modal-import" class="modal-overlay" onclick="if(event.target === this) fecharModais()">
+    <div class="modal-content">
+        <div class="modal-header"><h2><span class="material-icons" style="color:var(--primary);">sync</span> Sincronizar Rota</h2><span class="icon-btn material-icons" onclick="fecharModais()">close</span></div>
+        
+        <div style="background: #e8eaf6; padding: 15px; border-radius: 12px; margin-bottom: 20px; border: 1px solid var(--primary-light); text-align: center;">
+            <span class="material-icons" style="color: var(--primary); font-size: 2rem; margin-bottom: 5px;">cloud_download</span>
+            <p style="margin: 0 0 10px 0; font-size: 0.95rem; font-weight: bold; color: var(--primary-dark);">Puxar dados do Servidor</p>
+            <button class="btn-action btn-primary" style="margin:0; width: 100%;" onclick="syncFromCloud(false)">SINCRONIZAR DA NUVEM</button>
+        </div>
+
+        <p style="font-size:0.85rem; color:#666; margin-top:10px; margin-bottom:10px; border-top: 1px dashed #ccc; padding-top: 15px;">Ou cole o código JSON (Modo Offline Fallback):</p>
+        <div class="input-group"><textarea id="input-import-json" placeholder='{"metadata":{"transporte":"VAN"}, "alunos":[]}' style="height: 80px; resize: none; font-family: monospace; font-size:0.8rem;"></textarea></div>
+        <div style="display:flex; gap:10px;">
+            <button class="btn-action btn-danger" style="flex:1; margin:0;" onclick="fecharModais()">CANCELAR</button>
+            <button class="btn-action" style="flex:1; margin:0; background: #607D8B; color: white;" onclick="processarJSON()">OFFLINE</button>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL: ADC ALUNO -->
+<div id="modal-add-aluno" class="modal-overlay" onclick="if(event.target === this) fecharModais()">
+    <div class="modal-content">
+        <div class="modal-header"><h2>Aluno Extra</h2><span class="icon-btn material-icons" onclick="fecharModais()">close</span></div>
+        <p style="font-size:0.85rem; color:#666; margin-top:-10px; margin-bottom:15px;">Adicione um aluno de última hora.</p>
+        <div class="input-group"><label>Nome do Aluno</label><input type="text" id="add-aluno-nome"></div>
+        <div class="input-group"><label>Turma (Opcional)</label><input type="text" id="add-aluno-turma" value="Extra"></div>
+        <div style="display:flex; gap:10px;">
+            <button class="btn-action btn-danger" style="flex:1; margin:0;" onclick="fecharModais()">CANCELAR</button>
+            <button class="btn-action btn-primary" style="flex:2; margin:0;" onclick="salvarNovoAluno()">ADICIONAR</button>
+        </div>
+    </div>
+</div>
+
+<div id="custom-dialog" class="modal-overlay" style="z-index: 300;">
+    <div class="modal-content"><span class="material-icons" id="dialog-icon" style="font-size: 3rem; color: var(--primary); margin-bottom: 10px; display:block; text-align:center;">info</span><h3 id="dialog-title" style="margin: 0 0 10px 0; text-align:center;">Aviso</h3><p id="dialog-message" style="color: #666; font-size: 0.95rem; margin-bottom: 25px; line-height: 1.4; text-align:center;"></p>
+    <div class="dialog-buttons"><button id="dialog-btn-cancel" class="btn-action btn-danger" style="margin:0; flex:1; display:none;" onclick="fecharDialogo()">CANCELAR</button><button id="dialog-btn-confirm" class="btn-action btn-primary" style="margin:0; flex:1;">OK</button></div></div>
+</div>
+
+<div id="toast">Mensagem</div>
+
+<script>
+    document.addEventListener('keydown', function(event) { if (event.key === "Escape") fecharModais(); });
+
+    var db;
+    try { 
+        db = JSON.parse(localStorage.getItem('slmonitor_db')); 
+        if(typeof db !== 'object' || db === null) db = {};
+    } catch(e) { db = {}; }
+    
+    if (typeof db.routeStep === 'undefined') db.routeStep = 0;
+    if (!Array.isArray(db.students)) db.students = [];
+    if (!db.config || typeof db.config !== 'object') db.config = { transporte: "", monitor: "", gestores: [], lastSelectedGestor: "", apiUrl: "", transporteSync: "" };
+    if (!Array.isArray(db.config.gestores)) db.config.gestores = [];
+
+    // Fallbacks
+    db.config.apiUrl = db.config.apiUrl || "";
+    db.config.transporteSync = db.config.transporteSync || "";
+
+    db.students.forEach(function(s) {
+        if(typeof s.isPresent === 'undefined') s.isPresent = true;
+        if(typeof s.isBoarded === 'undefined') s.isBoarded = false;
+    });
+
+    var dialogCallback = null;
+
+    function save() { localStorage.setItem('slmonitor_db', JSON.stringify(db)); }
+
+    function navTo(screenId) {
+        var screens = document.querySelectorAll('.screen');
+        for(var i=0; i<screens.length; i++) screens[i].classList.remove('active');
+        document.getElementById('screen-' + screenId).classList.add('active');
+        
+        var title = document.getElementById('header-title'), btnBack = document.getElementById('btn-back'), homeIcons = document.getElementById('home-icons');
+        
+        if(screenId === 'home') {
+            title.innerText = "SLMonitor"; btnBack.style.display = 'none'; homeIcons.style.display = 'flex'; renderHome();
+        } else if (screenId === 'settings') {
+            title.innerText = "Configurações"; btnBack.style.display = 'flex'; homeIcons.style.display = 'none'; loadSettings();
+        }
+    }
+
+    function handleBackNavigation() {
+        if (document.getElementById('screen-home').classList.contains('active')) {
+            if (window.AppInventor) window.AppInventor.setWebViewString("FECHAR_APP");
+        } else navTo('home');
+    }
+
+    function handleAndroidBack() { var m = document.querySelectorAll('.modal-overlay'); var aberto = false; for(var i=0; i<m.length; i++){ if (m[i].style.display === 'flex') { m[i].style.display = 'none'; aberto = true; } } if (!aberto) handleBackNavigation(); }
+
+    function toast(msg) { var t = document.getElementById('toast'); t.innerText = msg; t.className = "show"; setTimeout(function(){ t.className = ""; }, 3000); }
+    function fecharModais() { var m = document.querySelectorAll('.modal-overlay'); for(var i=0; i<m.length; i++) { if(m[i].id !== 'custom-dialog') m[i].style.display = 'none'; } }
+    
+    function customAlert(msg, title) { 
+        document.getElementById('dialog-title').innerText = title || "Aviso"; 
+        document.getElementById('dialog-message').innerText = msg; 
+        document.getElementById('dialog-btn-cancel').style.display = 'none'; 
+        var btnOk = document.getElementById('dialog-btn-confirm');
+        btnOk.className = "btn-action btn-primary";
+        btnOk.onclick = fecharDialogo; 
+        document.getElementById('custom-dialog').style.display = 'flex'; 
+    }
+    
+    function customConfirm(msg, onConfirm, title, isDanger, confirmText) { 
+        document.getElementById('dialog-title').innerText = title || "Atenção"; 
+        document.getElementById('dialog-message').innerText = msg; 
+        document.getElementById('dialog-btn-cancel').style.display = 'flex'; 
+        var btnOk = document.getElementById('dialog-btn-confirm'); 
+        btnOk.innerText = confirmText || "CONFIRMAR"; 
+        btnOk.className = isDanger ? "btn-action btn-danger" : "btn-action btn-primary"; 
+        dialogCallback = onConfirm; 
+        btnOk.onclick = function() { if(dialogCallback) dialogCallback(); fecharDialogo(); }; 
+        document.getElementById('custom-dialog').style.display = 'flex'; 
+    }
+    
+    function fecharDialogo() { document.getElementById('custom-dialog').style.display = 'none'; dialogCallback = null; }
+
+    var audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    function beep(f, d, v) { try { var o=audioCtx.createOscillator(), g=audioCtx.createGain(); o.frequency.value=f; g.gain.value=v; o.connect(g); g.connect(audioCtx.destination); o.start(); o.stop(audioCtx.currentTime+d); } catch(e){} }
+
+    function renderHome() {
+        document.getElementById('lbl-transporte').innerText = db.config.transporte ? db.config.transporte : "Aguardando...";
+        document.getElementById('lbl-monitor').innerText = db.config.monitor ? "Monitor(a): " + db.config.monitor : "Monitor: -";
+
+        var viewStart = document.getElementById('start-route-view');
+        var viewList = document.getElementById('students-list');
+        var fabRetorno = document.getElementById('fab-retorno');
+        var bottomBar = document.getElementById('bottom-bar-action');
+
+        if (db.students.length === 0) {
+            viewStart.style.display = 'none'; viewList.style.display = 'flex'; fabRetorno.style.display = 'none'; bottomBar.style.display = 'none';
+            viewList.innerHTML = '<div style="text-align:center; padding:40px; color:#999; font-weight:bold;">Nenhum aluno carregado.<br><br>Sincronize o JSON da gestão.</div>';
+            document.getElementById('lbl-count').innerText = "0/0"; return;
+        }
+
+        var alunosPresentes = db.students.filter(function(s){ return s.isPresent; });
+        var embarcados = 0;
+        var html = '';
+        var sorted = alunosPresentes.slice().sort(function(a,b) { return a.name.localeCompare(b.name); });
+
+        if (db.routeStep === 0) {
+            viewStart.style.display = 'flex'; viewList.style.display = 'none'; fabRetorno.style.display = 'none'; bottomBar.style.display = 'none';
+            document.getElementById('lbl-count').innerText = "-/-"; return;
+        } 
+
+        viewStart.style.display = 'none'; viewList.style.display = 'flex';
+        
+        if (db.routeStep === 1) { fabRetorno.style.display = 'flex'; bottomBar.style.display = 'none'; } 
+        else if (db.routeStep === 2) { fabRetorno.style.display = 'none'; bottomBar.style.display = 'flex'; }
+
+        if (alunosPresentes.length === 0) {
+            viewList.innerHTML = '<div style="text-align:center; padding:40px; color:#999; font-weight:bold;">Todos os alunos foram marcados como ausentes hoje.</div>';
+            document.getElementById('lbl-count').innerText = "0/0"; return;
+        }
+
+        sorted.forEach(function(s) {
+            if(s.isBoarded) embarcados++;
+            
+            if (db.routeStep === 1) {
+                html += '<div class="student-row is-boarded"><div class="stu-info"><span class="student-name">'+s.name+'</span><span class="student-turma"><span class="material-icons" style="font-size:1rem;">school</span> '+(s.turma || '-')+'</span></div><span class="status-badge"></span></div>';
+            } else {
+                var cssClass = s.isBoarded ? "is-boarded" : "is-school";
+                html += '<div class="student-row '+cssClass+'" onclick="toggleBoarded('+s.id+')"><div class="stu-info"><span class="student-name">'+s.name+'</span><span class="student-turma"><span class="material-icons" style="font-size:1rem;">school</span> '+(s.turma || '-')+'</span></div><span class="status-badge"></span></div>';
+            }
+        });
+
+        viewList.innerHTML = html;
+        if(db.routeStep === 1) document.getElementById('lbl-count').innerText = sorted.length + "/" + sorted.length;
+        else document.getElementById('lbl-count').innerText = embarcados + "/" + sorted.length;
+    }
+
+    function iniciarRotaIda() {
+        if(db.students.length === 0) return customAlert("Sincronize a rota primeiro.");
+        var container = document.getElementById('start-route-list');
+        var sorted = db.students.slice().sort(function(a,b) { return a.name.localeCompare(b.name); });
+        container.innerHTML = sorted.map(function(s) {
+            return '<div style="display:flex; justify-content:space-between; align-items:center; padding:12px 0; border-bottom:1px solid #eee;"><span style="font-size:1rem; font-weight:bold;">'+s.name+' <br><small style="color:#888; font-weight:normal;">'+s.turma+'</small></span><label class="switch"><input type="checkbox" id="chk-start-'+s.id+'" checked><span class="slider"></span></label></div>';
+        }).join('');
+        document.getElementById('modal-start-route').style.display = 'flex';
+    }
+
+    function confirmarInicioRota() {
+        db.students.forEach(function(s) {
+            var chk = document.getElementById('chk-start-'+s.id);
+            if (chk) { s.isPresent = chk.checked; s.isBoarded = s.isPresent; }
+        });
+        db.routeStep = 1; save(); fecharModais(); renderHome(); toast("Rota Iniciada! Todos a bordo.");
+    }
+
+    function iniciarRotaRetorno() {
+        customConfirm("Iniciar retorno? Isso colocará todos os alunos como 'Na Escola', aguardando você liberá-los para entrar no transporte.", function() {
+            db.routeStep = 2; db.students.forEach(function(s){ if(s.isPresent) s.isBoarded = false; });
+            save(); renderHome(); toast("Retorno Iniciado! Marque os embarques.");
+        }, "Rota de Retorno", false, "INICIAR RETORNO");
+    }
+
+    function toggleBoarded(id) {
+        if(db.routeStep !== 2) return;
+        var stu = db.students.find(function(s){ return s.id === id; });
+        if(stu) { stu.isBoarded = !stu.isBoarded; if(stu.isBoarded) beep(800, 0.1, 0.3); else beep(300, 0.1, 0.2); save(); renderHome(); }
+    }
+
+    function abrirModalFrequenciaFallback() {
+        if(db.students.length === 0) return customAlert("Nenhuma rota carregada.");
+        var container = document.getElementById('frequencia-list');
+        var sorted = db.students.slice().sort(function(a,b) { return a.name.localeCompare(b.name); });
+        container.innerHTML = sorted.map(function(s) {
+            return '<div style="display:flex; justify-content:space-between; align-items:center; padding:12px 0; border-bottom:1px solid #eee;"><span style="font-size:1rem; font-weight:bold;">'+s.name+' <br><small style="color:#888; font-weight:normal;">'+s.turma+'</small></span><label class="switch"><input type="checkbox" id="chk-edit-'+s.id+'" '+(s.isPresent ? 'checked' : '')+'><span class="slider"></span></label></div>';
+        }).join('');
+        document.getElementById('modal-frequencia').style.display = 'flex';
+    }
+
+    function salvarFrequenciaGenerica() {
+        db.students.forEach(function(s) {
+            var chk = document.getElementById('chk-edit-'+s.id);
+            if (chk) { s.isPresent = chk.checked; if(!s.isPresent) s.isBoarded = false; }
+        });
+        save(); fecharModais(); navTo('home'); renderHome(); toast("Frequência atualizada!");
+    }
+
+    function abrirModalGerenciarAlunos() {
+        if(db.students.length === 0) return customAlert("Nenhuma rota carregada.");
+        renderGerenciarAlunosList(); document.getElementById('modal-gerenciar-alunos').style.display = 'flex';
+    }
+
+    function renderGerenciarAlunosList() {
+        var container = document.getElementById('gerenciar-alunos-list');
+        var sorted = db.students.slice().sort(function(a,b) { return a.name.localeCompare(b.name); });
+        container.innerHTML = sorted.map(function(s) {
+            return '<div style="display:flex; justify-content:space-between; align-items:center; padding:12px 0; border-bottom:1px solid #eee;"><span style="font-size:1rem; font-weight:bold;">'+s.name+' <br><small style="color:#888; font-weight:normal;">'+s.turma+'</small></span><button onclick="excluirAluno('+s.id+')" style="background:transparent; border:none; color:var(--danger); cursor:pointer; padding:5px;"><span class="material-icons">delete</span></button></div>';
+        }).join('');
+    }
+
+    function excluirAluno(id) {
+        customConfirm("Tem certeza que deseja excluir este aluno da lista de hoje?", function() {
+            db.students = db.students.filter(function(s) { return s.id !== id; }); save(); renderGerenciarAlunosList(); renderHome(); toast("Aluno removido.");
+            if (db.students.length === 0) fecharModais();
+        }, "Excluir Aluno", true, "EXCLUIR");
+    }
+
+    function resetarDiaTotal() {
+        customConfirm("Deseja ENCERRAR O DIA? Isso fará a tela voltar ao botão de largada, mantendo a lista de alunos para o dia seguinte.", function() {
+            db.routeStep = 0; db.students.forEach(function(s){ s.isPresent = true; s.isBoarded = false; });
+            save(); navTo('home'); renderHome(); toast("Dia Encerrado com Sucesso!");
+        }, "Encerrar Dia", true, "ENCERRAR DIA");
+    }
+
+    // --- SINCRONIZAÇÃO NUVEM E OFFLINE ---
+    function abrirModalImport() { document.getElementById('input-import-json').value = ''; document.getElementById('modal-import').style.display = 'flex'; }
+    
+    function syncFromCloud(isAuto) {
+        var url = document.getElementById('config-api-url') ? document.getElementById('config-api-url').value : db.config.apiUrl;
+        var tName = document.getElementById('config-trans-sync') ? document.getElementById('config-trans-sync').value : db.config.transporteSync;
+        
+        if(!url || !tName) {
+            if(!isAuto) customAlert("Acesse as Configurações (ícone de engrenagem) e informe a URL da API e o Nome do seu Veículo primeiro.");
+            return;
+        }
+
+        if(!isAuto && db.routeStep !== 0) {
+            customConfirm("Você já iniciou uma rota hoje. Sincronizar da nuvem apagará o progresso atual. Deseja continuar?", function() { executarSyncNuvem(url, tName, isAuto); }, "Atenção", true, "SIM, SINCRONIZAR");
+        } else {
+            executarSyncNuvem(url, tName, isAuto);
+        }
+    }
+
+    function executarSyncNuvem(url, tName, isAuto) {
+        if(!isAuto) toast("Sincronizando com a nuvem...");
+        var xhr = new XMLHttpRequest();
+        var fullUrl = url + (url.indexOf('?') > -1 ? '&' : '?') + "action=get_full_db";
+        xhr.open("GET", fullUrl, true);
+        xhr.onload = function() {
+            if(xhr.status === 200) {
+                try {
+                    var res = JSON.parse(xhr.responseText);
+                    if(res.success && res.data) processarDadosNuvem(res.data, tName);
+                    else if(!isAuto) customAlert("Erro na nuvem: " + (res.error || "Dados inválidos"));
+                } catch(e) { if(!isAuto) customAlert("Erro ao processar resposta do servidor."); }
+            } else { if(!isAuto) customAlert("Erro de conexão (HTTP " + xhr.status + ")."); }
+        };
+        xhr.onerror = function() { if(!isAuto) customAlert("Falha na conexão com a internet."); };
+        xhr.send();
+    }
+
+    function processarDadosNuvem(cloudDb, tName) {
+        var trans = null;
+        if(cloudDb.transports) {
+            for(var i=0; i<cloudDb.transports.length; i++) {
+                if(cloudDb.transports[i].name && cloudDb.transports[i].name.toUpperCase() === tName.toUpperCase()) {
+                    trans = cloudDb.transports[i]; break;
+                }
+            }
+        }
+        if(!trans) return customAlert("Veículo '" + tName + "' não encontrado na base do sistema.");
+        
+        var alunosMap = {};
+        if(cloudDb.classes) {
+            cloudDb.classes.forEach(function(c) {
+                if(c.students) {
+                    c.students.forEach(function(s) {
+                        if(s && s.bus && s.bus.toUpperCase() === tName.toUpperCase()) {
+                            alunosMap[s.name.toUpperCase()] = { nome: s.name, turma: c.className };
+                        }
+                    });
+                }
+            });
+        }
+        if(trans.manualStudents) {
+            trans.manualStudents.forEach(function(m) {
+                if(!alunosMap[m.toUpperCase()]) alunosMap[m.toUpperCase()] = { nome: m, turma: "Adição Manual" };
+            });
+        }
+        
+        db.config.transporte = trans.name;
+        db.config.monitor = trans.monitorName;
+        db.config.gestores = [];
+        if(cloudDb.config && cloudDb.config.managers) {
+            db.config.gestores = cloudDb.config.managers.map(function(m){ return {nome: m.name, telefone: m.phone}; });
+        }
+        
+        db.routeStep = 0;
+        db.students = [];
+        var keys = Object.keys(alunosMap);
+        for(var j=0; j<keys.length; j++) {
+            var a = alunosMap[keys[j]];
+            db.students.push({ id: Date.now()+Math.random()+j, name: a.nome.toUpperCase(), turma: a.turma || '', isPresent: true, isBoarded: false });
+        }
+        
+        save(); fecharModais(); loadSettings(); renderHome(); toast("Rota Baixada da Nuvem!");
+    }
+
+    function processarJSON() {
+        var raw = document.getElementById('input-import-json').value.trim();
+        if (!raw) return customAlert("Cole o código JSON.");
+        try {
+            var data = JSON.parse(raw);
+            if (data.metadata && data.metadata.app === "SLMonitor") {
+                customConfirm("Sincronizar no Modo Offline apagará a lista atual. Confirmar?", function() {
+                    db.config.transporte = data.metadata.transporte || ""; db.config.monitor = data.metadata.monitor || "";
+                    db.config.gestores = data.gestores || []; db.routeStep = 0; db.students = [];
+                    if(data.alunos && Array.isArray(data.alunos)) {
+                        data.alunos.forEach(function(a) { db.students.push({ id: Date.now()+Math.random(), name: (a.nome || 'Desconhecido').toUpperCase(), turma: a.turma || '', isPresent: true, isBoarded: false }); });
+                    }
+                    save(); fecharModais(); loadSettings(); renderHome(); toast("Rota Sincronizada Offline!");
+                }, "Atenção", true, "SUBSTITUIR ROTA");
+            } else { customAlert("Este JSON não pertence ao sistema do Monitor."); }
+        } catch(e) { customAlert("Código JSON malformado."); }
+    }
+
+    function salvarConfigNuvem() {
+        db.config.apiUrl = document.getElementById('config-api-url').value.trim();
+        db.config.transporteSync = document.getElementById('config-trans-sync').value.trim();
+        save(); toast("Integração salva.");
+    }
+
+    // --- ADICIONAR ALUNO EXTRA ---
+    function abrirModalAddAluno() { document.getElementById('add-aluno-nome').value = ''; document.getElementById('add-aluno-turma').value = 'Extra'; document.getElementById('modal-add-aluno').style.display = 'flex'; }
+    function salvarNovoAluno() {
+        var nome = document.getElementById('add-aluno-nome').value.trim().toUpperCase(); var turma = document.getElementById('add-aluno-turma').value.trim();
+        if(!nome) return customAlert("Digite o nome.");
+        var boardedDefault = (db.routeStep === 1) ? true : false; 
+        db.students.push({ id: Date.now()+Math.random(), name: nome, turma: turma, isPresent: true, isBoarded: boardedDefault });
+        save(); fecharModais(); renderHome(); toast("Aluno extra adicionado!");
+    }
+
+    // --- LÓGICA DE NOTIFICAÇÃO ---
+    function getRelatorioData() {
+        var alunosPresentes = db.students.filter(function(s){ return s.isPresent; });
+        var missing = alunosPresentes.filter(function(s){ return !s.isBoarded; });
+        var msg = "*RELATÓRIO DE RETORNO*\nTransporte: " + (db.config.transporte||"N/I") + "\nMonitor(a): " + (db.config.monitor||"N/I") + "\n\n";
+        if(missing.length === 0) { msg += "*STATUS: TUDO OK* ✅\nTodos os alunos ("+alunosPresentes.length+") estão a bordo e retornando em segurança."; } 
+        else { msg += "*STATUS: ALERTA* ⚠️\nOs seguintes alunos NÃO embarcaram para voltar:\n"; missing.forEach(function(m){ msg += "- " + m.name + " ("+m.turma+")\n"; }); }
+        return { msg: msg, ok: missing.length === 0, count: missing.length };
+    }
+
+    function notificarGrupo() {
+        if(db.students.length === 0) return customAlert("Nenhuma rota carregada.");
+        var data = getRelatorioData();
+        if(data.ok) customConfirm("Todos estão a bordo. Abrir WhatsApp para enviar o relatório no seu Grupo?", function() { enviarWpp("", data.msg); }, "Notificar Grupo", false, "ABRIR WHATSAPP");
+        else customConfirm(data.count + " aluno(s) não embarcaram. Enviar ALERTA DE EMERGÊNCIA no Grupo?", function() { enviarWpp("", data.msg); }, "Atenção Crítica", true, "ABRIR WHATSAPP");
+    }
+
+    function processarNotificacao() {
+        if(db.students.length === 0) return customAlert("Nenhuma rota carregada.");
+        var gestorId = document.getElementById('select-gestor').value;
+        if(!gestorId && db.config.gestores.length > 0) return customAlert("Selecione um gestor na engrenagem antes de notificar.");
+        var gestor = db.config.gestores[gestorId]; var phone = gestor ? gestor.telefone : ""; var data = getRelatorioData();
+        if(data.ok) customConfirm("Todos estão a bordo. Enviar notificação de OK direto para a gestão?", function() { enviarWpp(phone, data.msg); }, "Finalizar", false, "ENVIAR");
+        else customConfirm(data.count + " aluno(s) não embarcaram. Enviar ALERTA direto à gestão?", function() { enviarWpp(phone, data.msg); }, "Atenção Crítica", true, "ENVIAR ALERTA");
+    }
+
+    function enviarWpp(phone, text) {
+        var url = phone ? "whatsapp://send?phone=55" + phone + "&text=" + encodeURIComponent(text) : "whatsapp://send?text=" + encodeURIComponent(text);
+        if (window.AppInventor) window.AppInventor.setWebViewString(url); else window.location.href = url;
+    }
+
+    function loadSettings() {
+        document.getElementById('config-api-url').value = db.config.apiUrl || "";
+        document.getElementById('config-trans-sync').value = db.config.transporteSync || "";
+
+        var sel = document.getElementById('select-gestor');
+        if(db.config.gestores.length === 0) { sel.innerHTML = '<option value="">(Importe a Rota para receber contatos)</option>'; } 
+        else {
+            sel.innerHTML = db.config.gestores.map(function(g, idx) { return '<option value="'+idx+'">'+g.nome+'</option>'; }).join('');
+            if(db.config.lastSelectedGestor && sel.querySelector('option[value="'+db.config.lastSelectedGestor+'"]')) sel.value = db.config.lastSelectedGestor;
+        }
+        sel.onchange = function() { db.config.lastSelectedGestor = this.value; save(); };
+    }
+
+    function confirmarResetGeral() { customConfirm("Apagar a rota e todos os dados salvos do aparelho?", function() { localStorage.clear(); location.reload(); }, "Atenção", true, "APAGAR TUDO"); }
+
+    function init() { 
+        loadSettings(); 
+        renderHome(); 
+        if(db.config.apiUrl && db.config.transporteSync && db.routeStep === 0) {
+            syncFromCloud(true);
+        }
+    }
+    
+    init();
+</script>
+</body>
+</html>
